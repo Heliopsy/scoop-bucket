@@ -1,0 +1,37 @@
+{
+    "version": "3.1.0",
+    "description": "Keeps secret values away from LLM providers while AI agents keep working.",
+    "homepage": "https://heliopsy.cc/scrim/",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/Heliopsy/scrim/blob/main/LICENSE"
+    },
+    "notes": "Windows supports less than Linux and macOS: https://github.com/Heliopsy/scrim/blob/main/docs/install.md#windows",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Heliopsy/scrim/releases/download/v3.1.0/scrim_3.1.0_windows_amd64.tar.gz",
+            "hash": "a3ef37d2dd846468af7a344456db0f8756a6b603e7c5a27a646bd17fed262194"
+        },
+        "arm64": {
+            "url": "https://github.com/Heliopsy/scrim/releases/download/v3.1.0/scrim_3.1.0_windows_arm64.tar.gz",
+            "hash": "3259a357449ae2babdbb5ae29503c05f592e2d71dc6ad58c3b557a412bfeadad"
+        }
+    },
+    "bin": "scrim.exe",
+    "checkver": {
+        "github": "https://github.com/Heliopsy/scrim"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Heliopsy/scrim/releases/download/v$version/scrim_$version_windows_amd64.tar.gz"
+            },
+            "arm64": {
+                "url": "https://github.com/Heliopsy/scrim/releases/download/v$version/scrim_$version_windows_arm64.tar.gz"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.txt"
+        }
+    }
+}

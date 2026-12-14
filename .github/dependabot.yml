@@ -1,0 +1,13 @@
+# Keeps the workflow actions current (SHA pins with a version comment). The
+# manifests are updated by the scrim and tix release workflows, not here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ["*"]

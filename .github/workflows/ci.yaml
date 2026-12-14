@@ -1,0 +1,130 @@
+# Checks every manifest: against Scoop's manifest schema, by installing it with
+# Scoop on Windows x86-64 and arm64 and running the program, and by running
+# checkver with autoupdate to prove an update would produce the same manifest.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Scoop's manifest schema, pinned to a commit of ScoopInstaller/Scoop.
+  SCOOP_SCHEMA_URL: https://raw.githubusercontent.com/ScoopInstaller/Scoop/fdd8f6a77e42e9650a53b0a6f033b92f263e6dc5/schema.json
+
+jobs:
+  schema:
+    name: Schema
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/schema.json" "$SCOOP_SCHEMA_URL"
+          pipx run check-jsonschema==0.40.0 --schemafile "$RUNNER_TEMP/schema.json" bucket/*.json
+
+  install:
+    name: Install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          Invoke-RestMethod -Uri https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
+          & "$env:RUNNER_TEMP\install-scoop.ps1" -RunAsAdmin
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\scoop\shims"
+      - name: Install and run
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($manifest in Get-ChildItem bucket\*.json) {
+            $app = $manifest.BaseName
+            $version = (Get-Content $manifest.FullName -Raw | ConvertFrom-Json).version
+            scoop install $manifest.FullName
+            if ($LASTEXITCODE -ne 0) { throw "scoop install $app failed" }
+            $out = & $app version
+            if ($LASTEXITCODE -ne 0) { throw "$app version failed" }
+            Write-Output $out
+            if (-not ($out -match [regex]::Escape($version))) { throw "$app version does not print $version" }
+            scoop uninstall $app
+          }
+
+  autoupdate:
+    name: Autoupdate
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          Invoke-RestMethod -Uri https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
+          & "$env:RUNNER_TEMP\install-scoop.ps1" -RunAsAdmin
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\scoop\shims"
+      - name: Rebuild each manifest with checkver and autoupdate
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $checkver = "$env:USERPROFILE\scoop\apps\scoop\current\bin\checkver.ps1"
+          $before = @{}
+          foreach ($m in Get-ChildItem bucket\*.json) { $before[$m.Name] = Get-Content $m.FullName -Raw }
+          & $checkver -Dir bucket -Update -ForceUpdate
+          # A manifest still at the same version must come out unchanged: the
+          # autoupdate URLs and the hash lookup in checksums.txt reproduce it.
+          # A newer release changes the version; that is reported, not failed.
+          $failed = $false
+          foreach ($m in Get-ChildItem bucket\*.json) {
+            $old = $before[$m.Name] | ConvertFrom-Json
+            $new = Get-Content $m.FullName -Raw | ConvertFrom-Json
+            if ($old.version -ne $new.version) {
+              Write-Output "::notice file=bucket/$($m.Name)::$($m.BaseName) $($old.version) is behind $($new.version)"
+            } elseif (($old | ConvertTo-Json -Depth 10) -ne ($new | ConvertTo-Json -Depth 10)) {
+              Write-Output "::error file=bucket/$($m.Name)::autoupdate of $($m.BaseName) $($old.version) does not reproduce the manifest"
+              $failed = $true
+            }
+          }
+          git diff
+          if ($failed) { exit 1 }
+
+  gate:
+    name: Gate
+    if: always()
+    needs: [schema, install, autoupdate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: All jobs passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do test "$r" = success; done

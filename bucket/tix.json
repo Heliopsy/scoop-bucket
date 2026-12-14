@@ -1,0 +1,29 @@
+{
+    "version": "0.72.0",
+    "description": "Task management for humans and LLM agents. One binary: CLI, TUI, HTTP API, WebSocket, web UI.",
+    "homepage": "https://tix.red",
+    "license": {
+        "identifier": "AGPL-3.0-or-later",
+        "url": "https://github.com/Heliopsy/tix/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Heliopsy/tix/releases/download/v0.72.0/tix_0.72.0_windows_amd64.zip",
+            "hash": "185093f988a9de33155ec19b8b9d815ba296c236921dce8da93661e62293ab2a"
+        }
+    },
+    "bin": "tix.exe",
+    "checkver": {
+        "github": "https://github.com/Heliopsy/tix"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Heliopsy/tix/releases/download/v$version/tix_$version_windows_amd64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.txt"
+        }
+    }
+}

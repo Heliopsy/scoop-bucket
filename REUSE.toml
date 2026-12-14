@@ -1,0 +1,13 @@
+version = 1
+SPDX-PackageName = "scoop-bucket"
+SPDX-PackageSupplier = "Heliopsy"
+SPDX-PackageDownloadLocation = "https://github.com/Heliopsy/scoop-bucket"
+
+# The manifests and the files around them are MIT, as Scoop's own buckets
+# are. The programs they install are not: scrim is AGPL-3.0-only and tix is
+# AGPL-3.0-or-later, as each manifest's `license` field says.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Heliopsy"
+SPDX-License-Identifier = "MIT"
